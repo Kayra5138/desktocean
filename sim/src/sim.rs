@@ -171,6 +171,9 @@ impl Body {
     }
 }
 
+/// Height to length of a typical fish drawing; size is measured against it.
+const REFERENCE_ASPECT: f32 = 0.6;
+
 /// Mouth of a drawing nobody marked: near the tip of the nose, a bit low.
 pub const DEFAULT_MOUTH: (f32, f32) = (0.92, 0.56);
 
@@ -1011,9 +1014,14 @@ impl Sim {
         self.fish = list;
     }
 
+    /// Size sets how much of the tank a fish fills, not just its length: a
+    /// round or tall drawing comes out shorter and a long thin one longer, so
+    /// fish of the same size look about as big whatever their shape. The width
+    /// is right as it is for drawings as tall as REFERENCE_ASPECT.
     fn apply_size(f: &mut Fish, spec: &FishSpec) {
-        f.w = f.base_w * spec.scale.clamp(0.3, 3.0);
-        f.h = f.w * spec.aspect.clamp(0.15, spec.body.max_aspect());
+        let aspect = spec.aspect.clamp(0.15, spec.body.max_aspect());
+        f.w = f.base_w * spec.scale.clamp(0.3, 3.0) * (REFERENCE_ASPECT / aspect).sqrt();
+        f.h = f.w * aspect;
     }
 
     /// Picks the next wander target from a few candidates: within the fish's
@@ -1160,7 +1168,7 @@ impl Sim {
 
     fn spawn(&mut self, spec: &FishSpec, entering: bool) -> Fish {
         let depth = self.rng.unit();
-        let base_w = self.rng.range(150.0, 230.0) * (1.0 - 0.45 * depth);
+        let base_w = self.rng.range(175.0, 205.0) * (1.0 - 0.45 * depth);
         let dir = if self.rng.chance(0.5) { -1.0 } else { 1.0 };
         // Who a fish is comes from its id, so it keeps its character, depth
         // band and home across restarts (the editor shows the character)
@@ -2548,7 +2556,14 @@ mod tests {
         s.resize(1920.0, 1080.0);
         let (a, b) = (&s.fish()[0], &s.fish()[1]);
         assert!((a.h / a.w - 0.5).abs() < 1e-4 && (b.h / b.w - 1.2).abs() < 1e-4);
-        assert!(a.w < 150.0 && b.w > 150.0);
+        // Size is area: against its own base width, each fills scale² of a
+        // reference-shaped fish, whatever its shape
+        for (f, scale) in [(a, 0.5f32), (b, 2.0)] {
+            let fill = f.w * f.h / (f.base_w * f.base_w * REFERENCE_ASPECT);
+            assert!((fill - scale * scale).abs() < 1e-3, "fill {fill} for scale {scale}");
+        }
+        // The round one is shorter than its width alone would make it
+        assert!(b.w < b.base_w * 2.0);
     }
 
     #[test]
