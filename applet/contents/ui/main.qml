@@ -27,6 +27,29 @@ PlasmoidItem {
     }
 
     Plasmoid.icon: fishIcon
+
+    // The desktop's box around this widget (an ItemContainer of the desktop's
+    // AppletsLayout); null in a panel
+    function desktopBox() {
+        for (let p = root.parent; p; p = p.parent) {
+            if (p.layout !== undefined && p.dragActive !== undefined && p.layout && p.layout.positionItem !== undefined)
+                return p;
+        }
+        return null;
+    }
+
+    // On the desktop the widget only shows while Desktocean is the wallpaper:
+    // with another wallpaper its box hides, and comes back with the aquarium
+    readonly property bool onAquarium: !Plasmoid.containment || Plasmoid.containment.wallpaperPlugin === "desktocean.aquarium"
+    function showWithAquarium() {
+        const box = desktopBox();
+        if (box)
+            box.visible = onAquarium;
+    }
+    onOnAquariumChanged: showWithAquarium()
+    onParentChanged: Qt.callLater(showWithAquarium)
+    Component.onCompleted: Qt.callLater(showWithAquarium)
+
     toolTipMainText: "Desktocean"
     toolTipSubText: summary()
 

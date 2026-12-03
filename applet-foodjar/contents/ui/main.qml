@@ -39,6 +39,18 @@ PlasmoidItem {
         return null;
     }
 
+    // On the desktop the widget only shows while Desktocean is the wallpaper:
+    // with another wallpaper its box hides, and comes back with the aquarium
+    readonly property bool onAquarium: !Plasmoid.containment || Plasmoid.containment.wallpaperPlugin === "desktocean.aquarium"
+    function showWithAquarium() {
+        const box = desktopBox();
+        if (box)
+            box.visible = onAquarium;
+    }
+    onOnAquariumChanged: showWithAquarium()
+    onParentChanged: Qt.callLater(showWithAquarium)
+    Component.onCompleted: Qt.callLater(showWithAquarium)
+
     fullRepresentation: Item {
         id: holder
         Layout.minimumWidth: Kirigami.Units.gridUnit * 2
